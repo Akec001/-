@@ -3,6 +3,7 @@ package com.aether.ther
 import com.aether.ther.data.CoreKind
 import com.aether.ther.data.ProxyMode
 import com.aether.ther.data.WireProtocol
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,7 +29,14 @@ data class ConnectionState(
     val downloadBytesPerSecond: Long = -1,
     val uploadBytesPerSecond: Long = -1,
     val message: String = "",
+    /** 兼容旧状态观察者的墙上时钟时间戳。 */
     val since: Long = 0,
+    /** 单调时钟：本次连接尝试开始时刻。 */
+    val connectStartedElapsedMs: Long = 0,
+    /** 单调时钟：连接确认成功时刻。 */
+    val connectedElapsedMs: Long = 0,
+    /** 本次连接耗时；无法计算时为 -1。 */
+    val connectDurationMs: Long = -1,
 ) {
     val displayIp: String get() = if (exitIp.isNotBlank()) exitIp else localIp
 
@@ -84,6 +92,8 @@ object Hub {
         message: String,
     ) {
         trafficRateCalculator.reset()
+        val nowWallClock = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
         _state.update {
             it.copy(
                 phase = Phase.Connecting,
@@ -98,13 +108,23 @@ object Hub {
                 downloadBytesPerSecond = -1,
                 uploadBytesPerSecond = -1,
                 message = message,
-                since = System.currentTimeMillis(),
+                since = nowWallClock,
+                connectStartedElapsedMs = nowElapsed,
+                connectedElapsedMs = 0,
+                connectDurationMs = -1,
             )
         }
     }
 
     fun connected(exitIp: String, country: String, latencyMs: Long, message: String = "") {
+        val nowWallClock = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
         _state.update {
+            val duration = if (it.connectStartedElapsedMs > 0L) {
+                (nowElapsed - it.connectStartedElapsedMs).coerceAtLeast(0L)
+            } else {
+                -1L
+            }
             it.copy(
                 phase = Phase.Connected,
                 // 探测失败时不要抹掉核心自己上报的出口（核心会打
@@ -113,7 +133,9 @@ object Hub {
                 country = country.ifBlank { it.country },
                 latencyMs = if (latencyMs >= 0) latencyMs else it.latencyMs,
                 message = message,
-                since = System.currentTimeMillis(),
+                since = nowWallClock,
+                connectedElapsedMs = nowElapsed,
+                connectDurationMs = duration,
             )
         }
     }

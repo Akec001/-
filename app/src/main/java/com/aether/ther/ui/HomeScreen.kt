@@ -316,24 +316,27 @@ private fun StatusCard(state: ConnectionState) {
     val elapsedMs by produceState(
         initialValue = 0L,
         key1 = state.phase,
-        key2 = state.since,
+        key2 = state.connectStartedElapsedMs,
+        key3 = state.connectedElapsedMs,
     ) {
-        if (state.phase == Phase.Connecting || state.phase == Phase.Connected) {
+        val startElapsed = when (state.phase) {
+            Phase.Connecting -> state.connectStartedElapsedMs
+            Phase.Connected -> state.connectedElapsedMs
+            Phase.Failed, Phase.Idle -> 0L
+        }
+        if (startElapsed > 0L) {
             while (true) {
-                value = (System.currentTimeMillis() - state.since).coerceAtLeast(0L)
+                value = (android.os.SystemClock.elapsedRealtime() - startElapsed).coerceAtLeast(0L)
                 delay(1_000)
             }
+        } else {
+            value = 0L
         }
     }
-    val elapsedSeconds = elapsedMs / 1_000
-    val elapsedLabel = "%02d:%02d:%02d".format(
-        elapsedSeconds / 3_600,
-        (elapsedSeconds % 3_600) / 60,
-        elapsedSeconds % 60,
-    )
+    val elapsedLabel = formatElapsed(elapsedMs)
     val statusLabel = when (state.phase) {
-        Phase.Connecting -> "连接中 · $elapsedLabel"
-        Phase.Connected -> "已连接 · $elapsedLabel"
+        Phase.Connecting -> "连接中 · 已耗时 $elapsedLabel"
+        Phase.Connected -> "已连接 · 已持续 $elapsedLabel"
         Phase.Failed -> "连接失败"
         Phase.Idle -> "等待连接"
     }
@@ -355,6 +358,14 @@ private fun StatusCard(state: ConnectionState) {
                     statusLabel,
                     style = IosType.footnote,
                     color = statusColor,
+                )
+            }
+            if (state.phase == Phase.Connected && state.connectDurationMs >= 0L) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "本次连接耗时 · ${formatElapsed(state.connectDurationMs)}",
+                    style = IosType.footnote,
+                    color = c.secondaryLabel,
                 )
             }
             Spacer(Modifier.height(14.dp))
@@ -428,6 +439,15 @@ private fun StatusCard(state: ConnectionState) {
             }
         }
     }
+}
+
+private fun formatElapsed(durationMs: Long): String {
+    val totalSeconds = durationMs.coerceAtLeast(0L) / 1_000
+    return "%02d:%02d:%02d".format(
+        totalSeconds / 3_600,
+        (totalSeconds % 3_600) / 60,
+        totalSeconds % 60,
+    )
 }
 
 private fun formatTrafficRate(bytesPerSecond: Long): String {
