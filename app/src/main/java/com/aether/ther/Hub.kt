@@ -22,6 +22,8 @@ data class ConnectionState(
     /** 本机所在国家（启动时直连探测得到，不穿隧道）。 */
     val localCountry: String = "",
     val exitIp: String = "",
+    /** 核心实际使用的外层端点；核心无法提供时为空。 */
+    val activeEndpoint: String = "",
     /** ISO-3166-1 alpha-2，用于国旗与英文国名。 */
     val country: String = "",
     val latencyMs: Long = -1,
@@ -102,6 +104,7 @@ object Hub {
                 mode = mode,
                 localIp = localIp,
                 exitIp = "",
+                activeEndpoint = "",
                 country = "",
                 latencyMs = -1,
                 trafficSupported = null,
@@ -116,7 +119,13 @@ object Hub {
         }
     }
 
-    fun connected(exitIp: String, country: String, latencyMs: Long, message: String = "") {
+    fun connected(
+        exitIp: String,
+        country: String,
+        latencyMs: Long,
+        message: String = "",
+        activeEndpoint: String = "",
+    ) {
         val nowWallClock = System.currentTimeMillis()
         val nowElapsed = SystemClock.elapsedRealtime()
         _state.update {
@@ -127,6 +136,7 @@ object Hub {
             }
             it.copy(
                 phase = Phase.Connected,
+                activeEndpoint = activeEndpoint.trim(),
                 // 探测失败时不要抹掉核心自己上报的出口（核心会打
                 // "… exit: <ip>, <CC> via <colo>"，见 ExitLog；它比我们探测可靠）。
                 exitIp = exitIp.ifBlank { it.exitIp },
@@ -187,6 +197,7 @@ object Hub {
         _state.update {
             it.copy(
                 phase = Phase.Failed,
+                activeEndpoint = "",
                 trafficSupported = null,
                 downloadBytesPerSecond = -1L,
                 uploadBytesPerSecond = -1L,
@@ -215,6 +226,7 @@ object Hub {
             it.copy(
                 phase = Phase.Idle,
                 exitIp = "",
+                activeEndpoint = "",
                 country = "",
                 latencyMs = -1,
                 trafficSupported = null,

@@ -368,6 +368,16 @@ private fun StatusCard(state: ConnectionState) {
                     color = c.secondaryLabel,
                 )
             }
+            if (state.phase == Phase.Connected && state.activeEndpoint.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "实际端点 · ${state.activeEndpoint}",
+                    style = IosType.footnote,
+                    color = c.secondaryLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.height(14.dp))
             Row(
                 Modifier.fillMaxWidth(),

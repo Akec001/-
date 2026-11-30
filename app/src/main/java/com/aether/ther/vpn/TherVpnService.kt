@@ -700,13 +700,13 @@ class TherVpnService : VpnService() {
             // （DNS+TCP+请求+响应），穿隧道时 1~3 秒，首页显示「几千 ms」就是这么来的。
             // 真实 RTT 由 startLatencyLoop 单独量。
             if (probe != null) {
-                Hub.connected(probe.ip, probe.country, -1, "已连接 · ${protocol.title}$endpointSuffix")
+                Hub.connected(probe.ip, probe.country, -1, "已连接 · ${protocol.title}$endpointSuffix", activeEndpoint = actualEndpoint.orEmpty())
                 notify(buildNotification("已连接 · ${probe.ip}", "${probe.country} · ${protocol.title} · ${mode.title}"))
             } else if (coreExit.isNotBlank()) {
-                Hub.connected("", "", -1, "已连接 · $coreExit（核心上报）$endpointSuffix")
+                Hub.connected("", "", -1, "已连接 · $coreExit（核心上报）$endpointSuffix", activeEndpoint = actualEndpoint.orEmpty())
                 notify(buildNotification("已连接 · $coreExit", "${protocol.title} · ${mode.title}"))
             } else {
-                Hub.connected("", "", -1, "已连接（出口探测失败，见日志）$endpointSuffix")
+                Hub.connected("", "", -1, "已连接（出口探测失败，见日志）$endpointSuffix", activeEndpoint = actualEndpoint.orEmpty())
                 notify(buildNotification("已连接", "${protocol.title} · ${mode.title}"))
             }
             if (appInTunnel) {
@@ -871,7 +871,7 @@ class TherVpnService : VpnService() {
                                         } else {
                                             "已连接 · 握手已恢复，数据面待确认 · 实际端点 $recoveredEndpoint"
                                         }
-                                        it.copy(message = recoveryMessage)
+                                        it.copy(message = recoveryMessage, activeEndpoint = recoveredEndpoint)
                                     } else it
                                 }
                             }
@@ -934,7 +934,7 @@ class TherVpnService : VpnService() {
                                 // ★ 注意：**不重置 stallSince**。判死的那 36s 是「从静默
                                 // 开始算」的，换端点只是插进来的自救动作，不能把总时长
                                 // 往后推 —— 否则两次换端点就能把 36s 拖成 60s 以上。
-                                Hub.update { it.copy(message = "正在换端点恢复（$next）…") }
+                                Hub.update { it.copy(message = "正在换端点恢复（$next）…", activeEndpoint = "") }
                                 LogBus.w("Vpn", "隧道静默 ${silentSec}s，会话内换端点 → $next（不重扫，恢复更快）")
                             } else {
                                 LogBus.w("Vpn", "隧道静默 ${silentSec}s，没有更多候选端点可换，直接判死重扫")
